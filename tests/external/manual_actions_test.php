@@ -164,6 +164,16 @@ final class manual_actions_test extends externallib_advanced_testcase {
     }
 
     /**
+     * Records that a user accepted the site's AI usage policy.
+     *
+     * @param stdClass $user The user.
+     * @return void
+     */
+    private function accept_ai_policy(stdClass $user): void {
+        \core_ai\manager::user_policy_accepted((int) $user->id, \context_system::instance()->id);
+    }
+
+    /**
      * A teacher's recheck reads the checks now and says how it ended.
      *
      * @return void
@@ -228,6 +238,7 @@ final class manual_actions_test extends externallib_advanced_testcase {
      */
     public function test_teacher_rerun_generates_the_review_in_the_request(): void {
         $this->login_as($this->teacher);
+        $this->accept_ai_policy($this->teacher);
         ai_reviewer::set_gateway_for_testing(new ai_gateway_stub('{"grade": 88, "feedback": "Well done."}'));
 
         $result = rerun_ai_review::execute($this->submissionid);
@@ -237,12 +248,34 @@ final class manual_actions_test extends externallib_advanced_testcase {
     }
 
     /**
+     * A teacher who has not accepted the site's AI usage policy cannot send student code to a provider.
+     *
+     * Regression test: only the page asked for the policy, so a direct call to the web service reached the provider.
+     *
+     * @return void
+     */
+    public function test_rerun_is_refused_before_the_policy_is_accepted(): void {
+        $this->login_as($this->teacher);
+        $gateway = new ai_gateway_stub('{"grade": 88, "feedback": "Well done."}');
+        ai_reviewer::set_gateway_for_testing($gateway);
+
+        try {
+            rerun_ai_review::execute($this->submissionid);
+            $this->fail('A teacher who has not accepted the policy must be refused.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_aipolicy', $e->errorcode);
+        }
+        $this->assertSame(0, $gateway->generatecalls);
+    }
+
+    /**
      * A provider answer nobody can use comes back as a message the teacher can read.
      *
      * @return void
      */
     public function test_a_failed_rerun_returns_the_reason(): void {
         $this->login_as($this->teacher);
+        $this->accept_ai_policy($this->teacher);
         ai_reviewer::set_gateway_for_testing(new ai_gateway_stub('not json at all'));
 
         $result = rerun_ai_review::execute($this->submissionid);

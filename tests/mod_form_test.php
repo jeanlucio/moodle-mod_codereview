@@ -26,7 +26,7 @@
 namespace mod_codereview;
 
 /**
- * Tests for the completion rule of mod_codereview_mod_form.
+ * Tests for mod_codereview_mod_form.
  *
  * @covers \mod_codereview_mod_form
  */
@@ -62,5 +62,52 @@ final class mod_form_test extends \advanced_testcase {
         $this->assertFalse($quickform->elementExists('completionsubmit'));
         $this->assertTrue($form->completion_rule_enabled(['completionsubmit_codereview' => 1]));
         $this->assertFalse($form->completion_rule_enabled(['completionsubmit' => 1]));
+    }
+
+    /**
+     * Saving with an AI weight needs the site's AI usage policy, since the review later sends student code to a
+     * provider from a scheduled task, with nobody to ask then.
+     *
+     * Regression test: the policy was never asked, so the code of every submission went to the provider without it.
+     *
+     * @return void
+     */
+    public function test_an_ai_weight_needs_the_policy_when_an_ai_source_would_answer(): void {
+        global $CFG, $PAGE, $USER;
+        require_once($CFG->dirroot . '/mod/codereview/mod_form.php');
+        require_once($CFG->dirroot . '/mod/codereview/tests/fixtures/ai_gateway_stub.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('codereview', ['course' => $course->id]);
+        $cm = get_coursemodule_from_instance('codereview', $instance->id);
+        $PAGE->set_course($course);
+        // What the rest of the form needs to validate, so only the weights decide the outcome here.
+        $base = [
+            'name' => 'Review', 'citimeout' => 30, 'course' => $course->id, 'modulename' => 'codereview',
+            'instance' => $instance->id, 'coursemodule' => $cm->id, 'cmidnumber' => '',
+            'availabilityconditionsjson' => json_encode(\core_availability\tree::get_root_json([])),
+        ];
+        $data = $base + ['weighttests' => 50, 'weightai' => 50];
+        $noweight = $base + ['weighttests' => 100, 'weightai' => 0];
+        $build = static fn(): \mod_codereview_mod_form => new \mod_codereview_mod_form((object) [
+            'instance' => $instance->id, 'id' => $cm->id, 'course' => $course->id,
+        ], 0, $cm, $course);
+
+        try {
+            local\ai_reviewer::set_gateway_for_testing(new fixtures\ai_gateway_stub('', false));
+            $this->assertArrayNotHasKey('weightai', $build()->validation($data, []));
+
+            local\ai_reviewer::set_gateway_for_testing(new fixtures\ai_gateway_stub('', true));
+            $errors = $build()->validation($data, []);
+            $this->assertSame(get_string('aipolicyrequired', 'mod_codereview'), $errors['weightai'] ?? null);
+            $this->assertArrayNotHasKey('weightai', $build()->validation($noweight, []));
+
+            \core_ai\manager::user_policy_accepted((int) $USER->id, \context_system::instance()->id);
+            $this->assertArrayNotHasKey('weightai', $build()->validation($data, []));
+        } finally {
+            local\ai_reviewer::set_gateway_for_testing(null);
+        }
     }
 }

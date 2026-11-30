@@ -24,6 +24,7 @@
 import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import {get_string as getString} from 'core/str';
+import {ensure as ensureAiPolicy} from 'mod_codereview/ai_policy';
 
 /**
  * Runs one of the manual actions and reloads the page to show the outcome.
@@ -65,10 +66,13 @@ export const init = () => {
         return;
     }
 
-    region.addEventListener('click', (event) => {
+    region.addEventListener('click', async(event) => {
         const rerun = event.target.closest('[data-action="rerun-ai"]');
         if (rerun) {
             event.preventDefault();
+            if (!await ensureAiPolicy()) {
+                return;
+            }
             runManually(rerun, {
                 methodname: 'mod_codereview_rerun_ai_review',
                 args: {submissionid: parseInt(rerun.dataset.submissionid, 10)},

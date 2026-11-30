@@ -88,6 +88,11 @@ $form->set_data([
     'feedbackcomment' => $data['feedbackcomment'] ?: (string) ($data['airesult']['feedback'] ?? ''),
 ]);
 
+// Running the AI review again from this page asks for the site's AI usage policy first.
+$PAGE->requires->js_call_amd('mod_codereview/ai_policy', 'init', [
+    \mod_codereview\local\ai_policy::agreed((int) $USER->id),
+]);
+
 $renderer = $PAGE->get_renderer('mod_codereview');
 
 echo $OUTPUT->header();

@@ -42,7 +42,7 @@ class mod_codereview_mod_form extends moodleform_mod {
      * @return void
      */
     public function definition(): void {
-        global $USER, $DB;
+        global $USER, $DB, $PAGE;
 
         $mform = $this->_form;
 
@@ -64,6 +64,11 @@ class mod_codereview_mod_form extends moodleform_mod {
         $mform->setType('weightai', PARAM_INT);
         $mform->setDefault('weightai', 50);
         $mform->addHelpButton('weightai', 'weightai', 'mod_codereview');
+        if ($this->ai_policy_pending()) {
+            // Saving with an AI weight sends student code to a provider later, from a task: the policy is asked now.
+            $PAGE->requires->js_call_amd('mod_codereview/ai_policy', 'init', [false]);
+            $PAGE->requires->js_call_amd('mod_codereview/form_ai_policy', 'init', [$mform->getAttribute('id')]);
+        }
 
         $mform->addElement('textarea', 'rubric', get_string('rubric', 'mod_codereview'), [
             'rows' => 8,
@@ -227,6 +232,22 @@ class mod_codereview_mod_form extends moodleform_mod {
     }
 
     /**
+     * Tells whether saving with an AI weight still needs the site's AI usage policy from this teacher.
+     *
+     * Nothing is asked when no AI source would answer, since no code would be sent.
+     *
+     * @return bool
+     */
+    protected function ai_policy_pending(): bool {
+        global $USER;
+
+        if (\mod_codereview\local\ai_policy::agreed((int) $USER->id)) {
+            return false;
+        }
+        return \mod_codereview\local\ai_reviewer::gateway()->is_available($this->context, (int) $USER->id);
+    }
+
+    /**
      * Validates the submitted settings.
      *
      * @param array $data The submitted data.
@@ -247,6 +268,10 @@ class mod_codereview_mod_form extends moodleform_mod {
         }
         if (!isset($errors['weighttests']) && !isset($errors['weightai']) && $tests + $ai !== 100) {
             $errors['weighttests'] = get_string('weightsmustsum', 'mod_codereview');
+        }
+
+        if (!isset($errors['weightai']) && $ai > 0 && $this->ai_policy_pending()) {
+            $errors['weightai'] = get_string('aipolicyrequired', 'mod_codereview');
         }
 
         if ((int) ($data['citimeout'] ?? 0) < 1) {

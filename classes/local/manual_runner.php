@@ -75,6 +75,12 @@ final class manual_runner {
      * @return string The resulting aistatus.
      */
     public static function rerun_ai(stdClass $instance, stdClass $submission, context_module $context): string {
+        global $USER;
+
+        if ((int) $instance->weightai > 0) {
+            ai_policy::require_agreed((int) $USER->id);
+        }
+
         return self::locked((int) $submission->id, static function () use ($instance, $submission, $context): string {
             return ai_reviewer::for_instance($instance)->review($instance, $submission, $context);
         });
