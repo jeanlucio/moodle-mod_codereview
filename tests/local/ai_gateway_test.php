@@ -96,6 +96,35 @@ final class ai_gateway_test extends advanced_testcase {
     }
 
     /**
+     * A course that turned the AI tools off is reported as having no AI and none of the student's
+     * code reaches the hub, while another course keeps its AI.
+     *
+     * Regression test: the switch was only checked on the core_ai path, after the hub.
+     *
+     * @return void
+     */
+    public function test_nothing_is_sent_where_the_course_turned_ai_off(): void {
+        global $DB;
+        if (!method_exists(\core_ai\manager::class, 'is_action_enabled_in_context')) {
+            $this->markTestSkipped('This Moodle version has no course switch for the AI tools.');
+        }
+        $this->resetAfterTest();
+        $off = $this->getDataGenerator()->create_course();
+        $on = $this->getDataGenerator()->create_course();
+        $DB->set_field('course', 'enableaitools', 0, ['id' => $off->id]);
+        $gateway = $this->recording_gateway();
+
+        $this->assertFalse($gateway->is_available(\context_course::instance($off->id), 42));
+        $result = $gateway->generate('system', 'user', \context_course::instance($off->id), 42);
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('erroraidisabledincourse', 'mod_codereview'), $result['error']);
+        $this->assertSame([], $gateway->asked);
+        $this->assertFalse($gateway->enabled_in_context(\context_course::instance($off->id)));
+
+        $this->assertTrue($gateway->is_available(\context_course::instance($on->id), 42));
+    }
+
+    /**
      * Without an enabled and configured provider core_ai is not reported as available, so
      * the review is skipped instead of failing after the student's code was fetched.
      *

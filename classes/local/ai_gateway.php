@@ -33,11 +33,16 @@ class ai_gateway {
     /**
      * Returns true when some provider is expected to answer.
      *
+     * A course (or activity) that has the AI tools turned off has none, whatever source the site offers.
+     *
      * @param context $context The course or activity context the request belongs to.
      * @param int $userid Whose personal keys count, or 0 to leave it to whoever is logged in.
      * @return bool
      */
     public function is_available(context $context, int $userid = 0): bool {
+        if (!$this->enabled_in_context($context)) {
+            return false;
+        }
         if ($this->hub_installed() && $this->hub_is_available($userid > 0 ? $userid : null)) {
             return true;
         }
@@ -55,6 +60,13 @@ class ai_gateway {
      * @return array{success: bool, text: string, provider: string, model: string, error: string}
      */
     public function generate(string $system, string $user, context $context, int $userid = 0): array {
+        // Checked here as well as by is_available(): nothing of the student's code may leave a course that
+        // turned the AI tools off, whichever source would have answered.
+        if (!$this->enabled_in_context($context)) {
+            return ['success' => false, 'text' => '', 'provider' => '', 'model' => '',
+                'error' => get_string('erroraidisabledincourse', 'mod_codereview')];
+        }
+
         $hubmessage = '';
 
         if ($this->hub_installed()) {
@@ -85,6 +97,32 @@ class ai_gateway {
         }
 
         return $result;
+    }
+
+    /**
+     * Tells whether the course (or the activity) of a context has the AI tools turned on.
+     *
+     * The switch says whether the course accepts AI tools at all, whoever provides them, so it
+     * holds for the AI Hub as well as for core_ai: the hub never learns which course a request
+     * comes from and cannot check it itself. Core answers from Moodle 5.1; before it there is no
+     * such switch and the answer is yes, never blocking the feature outright.
+     *
+     * @param context $context The course or activity context the request belongs to.
+     * @return bool
+     */
+    public function enabled_in_context(context $context): bool {
+        if (!class_exists(\core_ai\manager::class) || !class_exists(\core_ai\aiactions\generate_text::class)) {
+            return true;
+        }
+        try {
+            $manager = \core\di::get(\core_ai\manager::class);
+        } catch (\Throwable $e) {
+            return true;
+        }
+        if (!method_exists($manager, 'is_action_enabled_in_context')) {
+            return true;
+        }
+        return (bool) $manager->is_action_enabled_in_context($context, \core_ai\aiactions\generate_text::class);
     }
 
     /**
@@ -188,13 +226,10 @@ class ai_gateway {
     }
 
     /**
-     * Returns true when core_ai can run a text generation in this context.
+     * Returns true when core_ai has an enabled and configured provider for text generation.
      *
-     * Requires an enabled and configured provider for the action first: the per-course
-     * switch below says nothing about that, and without this check a site with no
-     * provider would be reported as having AI. Then respects the per-course "Enable AI
-     * tools" override where core supports it. That check does not exist on Moodle 4.5,
-     * where its absence must read as "allowed" rather than blocking the feature outright.
+     * The course's switch for the AI tools is checked by is_available() and generate(), before
+     * any source.
      *
      * @param context $context The course or activity context the request belongs to.
      * @return bool
@@ -211,14 +246,6 @@ class ai_gateway {
         }
 
         // Static on Moodle 4.5 and an instance method from 5.0; calling it on the instance works for both.
-        if (!$manager->is_action_available(\core_ai\aiactions\generate_text::class)) {
-            return false;
-        }
-
-        if (method_exists($manager, 'is_action_enabled_in_context')) {
-            return (bool) $manager->is_action_enabled_in_context($context, \core_ai\aiactions\generate_text::class);
-        }
-
-        return true;
+        return (bool) $manager->is_action_available(\core_ai\aiactions\generate_text::class);
     }
 }

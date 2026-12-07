@@ -70,6 +70,7 @@ $string['duedate_help'] = 'Submissions sent after this date are flagged as late 
 $string['enablepersonaltokens'] = 'Allow personal GitHub tokens';
 $string['enablepersonaltokens_desc'] = 'When enabled, teachers holding the capability Use a personal GitHub token can store their own GitHub token and use it for their activities, instead of relying on the site token. They find it under Preferences > My GitHub token. Until this is enabled neither that link nor the option in the activity settings is shown.';
 $string['error_aipolicy'] = 'You have not accepted this site\'s AI usage policy yet. Reload the page and accept it to use the AI features.';
+$string['erroraidisabledincourse'] = 'The AI tools are turned off in this course.';
 $string['erroralreadygraded'] = 'This submission has already been graded. Ask your teacher to reopen it before submitting again.';
 $string['errorcommitnotfound'] = 'That commit was not found in this repository. Check the SHA and try again.';
 $string['errorcutoffpassed'] = 'The cut-off date for this activity has passed.';

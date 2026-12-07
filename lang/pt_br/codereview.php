@@ -70,6 +70,7 @@ $string['duedate_help'] = 'Entregas enviadas depois desta data são sinalizadas 
 $string['enablepersonaltokens'] = 'Permitir tokens pessoais do GitHub';
 $string['enablepersonaltokens_desc'] = 'Quando habilitado, professores com a capacidade Usar um token pessoal do GitHub podem guardar o próprio token do GitHub e usá-lo nas atividades deles, em vez de depender do token do site. Eles o encontram em Preferências > Meu token do GitHub. Enquanto isto estiver desabilitado, nem esse link nem a opção nas configurações da atividade aparecem.';
 $string['error_aipolicy'] = 'Você ainda não aceitou a política de uso de IA deste site. Recarregue a página e aceite-a para usar os recursos de IA.';
+$string['erroraidisabledincourse'] = 'As ferramentas de IA estão desativadas neste curso.';
 $string['erroralreadygraded'] = 'Esta entrega já foi avaliada. Peça ao professor para reabri-la antes de enviar novamente.';
 $string['errorcommitnotfound'] = 'Este commit não foi encontrado no repositório informado. Confira o SHA e tente de novo.';
 $string['errorcutoffpassed'] = 'A data de corte desta atividade já passou.';
