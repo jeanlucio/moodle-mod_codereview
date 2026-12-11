@@ -66,6 +66,7 @@ class renderer extends plugin_renderer_base {
             'cmid' => $cmid,
             'formhtml' => $form->render(),
             'integritychecks' => !empty($instance->integritychecks),
+            'aireview' => (int) $instance->weightai > 0,
             'isresubmission' => $isresubmission,
         ]);
     }

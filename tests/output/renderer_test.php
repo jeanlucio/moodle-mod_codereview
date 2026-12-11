@@ -427,4 +427,31 @@ final class renderer_test extends advanced_testcase {
 
         \mod_codereview\local\ai_reviewer::set_gateway_for_testing(null);
     }
+
+    /**
+     * The submission page tells the student their code goes to an AI service when the activity gives the AI
+     * review a weight, and says nothing of it when it does not.
+     *
+     * @return void
+     */
+    public function test_submit_form_tells_the_student_when_the_code_goes_to_an_ai(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/mod/codereview/submit_form.php');
+
+        $PAGE->set_context(context_module::instance($this->cm->cmid));
+        $PAGE->set_url('/mod/codereview/view.php', ['id' => $this->cm->cmid]);
+        $renderer = $PAGE->get_renderer('mod_codereview');
+        $notice = get_string('aisubmitnotice', 'mod_codereview');
+
+        $this->instance->weightai = 30;
+        $form = new \mod_codereview_submit_form($PAGE->url, ['instance' => $this->instance]);
+        $html = $renderer->render_submit_form($form, $this->instance, (int) $this->cm->cmid, false);
+        $this->assertStringContainsString($notice, $html);
+
+        $this->instance->weightai = 0;
+        $form = new \mod_codereview_submit_form($PAGE->url, ['instance' => $this->instance]);
+        $html = $renderer->render_submit_form($form, $this->instance, (int) $this->cm->cmid, false);
+        $this->assertStringNotContainsString($notice, $html);
+        $this->assertStringNotContainsString('[[', $html);
+    }
 }

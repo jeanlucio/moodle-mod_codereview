@@ -35,6 +35,7 @@ $string['aipending'] = 'AI review in progress...';
 $string['aipolicyrequired'] = 'Student code is sent to an AI service when the AI review has a weight. Accept this site\'s AI usage policy when saving, or set the AI weight to 0.';
 $string['aireview'] = 'AI review';
 $string['aiskipped'] = 'No AI review for this activity';
+$string['aisubmitnotice'] = 'Your code will be sent to an artificial intelligence service, which suggests a grade. Your teacher decides the final grade.';
 $string['aiwaitingci'] = 'Waiting for the automated checks before the AI review';
 $string['alreadygradednotice'] = 'This submission has been graded. Reopen it to let the student submit again.';
 $string['approvegrade'] = 'Approve and send to gradebook';

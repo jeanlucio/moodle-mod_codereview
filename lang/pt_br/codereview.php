@@ -35,6 +35,7 @@ $string['aipending'] = 'Revisão por IA em andamento...';
 $string['aipolicyrequired'] = 'O código dos estudantes é enviado a um serviço de IA quando a revisão por IA tem peso. Aceite a política de uso de IA deste site ao salvar, ou deixe o peso da IA em 0.';
 $string['aireview'] = 'Revisão por IA';
 $string['aiskipped'] = 'Sem revisão por IA nesta atividade';
+$string['aisubmitnotice'] = 'Seu código será enviado a um serviço de inteligência artificial, que sugere uma nota. Quem decide a nota final é o professor.';
 $string['aiwaitingci'] = 'Aguardando as checagens automáticas para iniciar a revisão por IA';
 $string['alreadygradednotice'] = 'Esta entrega já foi avaliada. Reabra para o estudante poder enviar de novo.';
 $string['approvegrade'] = 'Aprovar e lançar no Gradebook';

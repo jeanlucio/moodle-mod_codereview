@@ -29,12 +29,15 @@
     * cmid int The course module id
     * formhtml string The rendered submission form
     * integritychecks bool Whether authorship verification is on
+    * aireview bool Whether the code is sent to an AI service to suggest a grade
+    * isresubmission bool Whether the student already has a submission
 
     Example context (json):
     {
         "cmid": 7,
         "formhtml": "<form></form>",
         "integritychecks": true,
+        "aireview": true,
         "isresubmission": false
     }
 }}
@@ -51,6 +54,13 @@
             {{#str}} authorshipnotice, mod_codereview {{/str}}
         </div>
     {{/integritychecks}}
+
+    {{#aireview}}
+        <div class="cr-notice cr-notice-info">
+            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+            {{#str}} aisubmitnotice, mod_codereview {{/str}}
+        </div>
+    {{/aireview}}
 
     {{#isresubmission}}
         <div class="cr-notice cr-notice-warning">

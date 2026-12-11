@@ -16,7 +16,9 @@ Students submit a **public GitHub repository URL** and a **commit SHA**. The act
 1. Confirms against the GitHub API that the commit exists and the repository is public.
 2. Reads the automated check results that **GitHub Actions already produced** for that commit.
 3. Optionally asks an AI provider for a qualitative review of the source code. Where the course or
-   the activity turned off its AI tools (Moodle 5.1+), nothing is sent to any provider.
+   the activity turned off its AI tools (Moodle 5.1+), nothing is sent to any provider. When the
+   activity gives the AI review a weight, the submission page tells the student that their code is
+   sent to an AI service and that the teacher decides the final grade.
 4. Compares repository metadata across submissions to verify authorship.
 5. Presents all of it on a review screen where **the teacher approves the final grade**.
 
@@ -121,7 +123,9 @@ atividade então:
 1. Confirma contra a API do GitHub que o commit existe e que o repositório é público.
 2. Lê o resultado das checagens automáticas que **o GitHub Actions já produziu** para aquele commit.
 3. Opcionalmente pede a um provedor de IA uma revisão qualitativa do código-fonte. Onde o curso ou a
-   atividade desligou as ferramentas de IA (Moodle 5.1+), nada é enviado a provedor nenhum.
+   atividade desligou as ferramentas de IA (Moodle 5.1+), nada é enviado a provedor nenhum. Quando a
+   atividade dá peso à revisão por IA, a tela de envio avisa o estudante de que o código vai para um
+   serviço de IA e de que quem decide a nota final é o professor.
 4. Compara metadados dos repositórios entre as entregas para verificar autoria.
 5. Apresenta tudo numa tela de revisão onde **o professor aprova a nota final**.
 
