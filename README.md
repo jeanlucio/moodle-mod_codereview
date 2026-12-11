@@ -86,6 +86,19 @@ compliant with any data protection law; the institution, as controller, decides 
 * **Who decides.** Authorship signals and the AI suggestion are information for the teacher. Neither
   changes a grade on its own: the grade reaches the gradebook only after the teacher approves it.
 
+### Reducing the exposure
+
+* **Offer another way to hand in the work** to a student who cannot or does not want to publish it,
+  even outside the plugin. Without one, publishing becomes a condition for taking part.
+* **Ask students to use a GitHub username that is not their real name**, and to keep their name out
+  of the README and of the commit author.
+* **Make the repository private, or delete it, once the grade is approved.** The check results,
+  the AI suggestion and the authorship data are already stored; from then on the teacher can no
+  longer open the code on GitHub or run the checks or the AI review again, so wait until no review of
+  the grade is expected.
+* **Set the AI weight to 0** where the institution has no basis for sending student code to an AI
+  provider, which is often in another country.
+
 ## GitHub API token
 
 The API is read-only here, and a token is optional but strongly recommended:
@@ -219,6 +232,19 @@ a uma lei de proteção de dados; quem decide como ele é usado é a instituiç�
   token pessoal do GitHub é exportado sem o valor.
 * **Quem decide.** Os sinais de autoria e a sugestão da IA são informação para o professor. Nenhum
   dos dois muda a nota sozinho: a nota só chega ao livro de notas depois que o professor a aprova.
+
+### Como reduzir a exposição
+
+* **Ofereça outra forma de entrega** ao estudante que não pode ou não quer publicar o trabalho,
+  mesmo fora do plugin. Sem ela, publicar vira condição para participar.
+* **Peça aos estudantes um nome de usuário do GitHub que não seja o nome real**, e que deixem o
+  nome fora do README e do autor dos commits.
+* **Torne o repositório privado, ou apague-o, depois que a nota for aprovada.** O resultado das
+  checagens, a sugestão da IA e os dados de autoria já ficaram guardados; a partir daí o professor
+  não consegue mais abrir o código no GitHub nem rodar de novo as checagens ou a revisão por IA,
+  então espere até que nenhuma revisão da nota seja esperada.
+* **Deixe o peso da IA em 0** onde a instituição não tiver base para enviar o código dos estudantes
+  a um provedor de IA, que muitas vezes fica em outro país.
 
 ## Token da API do GitHub
 
