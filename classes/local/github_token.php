@@ -19,7 +19,6 @@ namespace mod_codereview\local;
 use context;
 use context_course;
 use context_system;
-use core\encryption;
 use stdClass;
 
 /**
@@ -37,6 +36,16 @@ use stdClass;
 class github_token {
     /** @var string Name of the user preference holding the encrypted personal token. */
     public const PREFERENCE = 'mod_codereview_githubtoken';
+
+    /**
+     * Longest token accepted.
+     *
+     * GitHub tokens are well under 100 characters today and GitHub documents 255 as the ceiling. Sealed, a
+     * token of this length stays far below the 1333 characters of user_preferences.value.
+     *
+     * @var int
+     */
+    public const MAX_TOKEN_LENGTH = 255;
 
     /**
      * Returns true when personal tokens are available to the given user.
@@ -71,25 +80,26 @@ class github_token {
     }
 
     /**
-     * Returns the decrypted personal token of a user, or an empty string.
+     * Returns the personal token of a user, or an empty string when there is none or it cannot be read.
+     *
+     * A token still in plain text is sealed on the way, so a value stored before encryption, or while it
+     * could not be applied, does not stay in clear.
      *
      * @param int $userid The token owner.
      * @return string
      */
     public static function get_personal_token(int $userid): string {
         $stored = (string) get_user_preferences(self::PREFERENCE, '', $userid);
-        if ($stored === '') {
-            return '';
+        if (secret::is_plain($stored)) {
+            $sealed = secret::seal($stored);
+            if ($sealed !== $stored) {
+                set_user_preference(self::PREFERENCE, $sealed, $userid);
+            }
         }
 
-        try {
-            return encryption::decrypt($stored);
-        } catch (\Throwable $e) {
-            // A token that cannot be decrypted is unusable, most likely because the
-            // site encryption key changed. Degrade to the next level of the chain
-            // instead of breaking every submission with a fatal error.
-            return '';
-        }
+        // A value that is not a valid token never reaches a request.
+        $token = secret::open($stored);
+        return $token === '' || self::is_valid_token($token) ? $token : '';
     }
 
     /**
@@ -98,6 +108,7 @@ class github_token {
      * @param int $userid The token owner.
      * @param string $token The raw token. An empty value removes the stored one.
      * @return void
+     * @throws \invalid_parameter_exception When the token is not a valid token.
      */
     public static function set_personal_token(int $userid, string $token): void {
         $token = trim($token);
@@ -106,27 +117,70 @@ class github_token {
             unset_user_preference(self::PREFERENCE, $userid);
             return;
         }
+        if (!self::is_valid_token($token)) {
+            throw new \invalid_parameter_exception('Not a valid GitHub token');
+        }
 
-        set_user_preference(self::PREFERENCE, encryption::encrypt($token), $userid);
+        set_user_preference(self::PREFERENCE, secret::seal($token), $userid);
     }
 
     /**
-     * Returns true when the user has a personal token stored.
+     * Returns true when the user has a personal token stored that can be used.
      *
      * @param int $userid The token owner.
      * @return bool
      */
     public static function has_personal_token(int $userid): bool {
-        return (string) get_user_preferences(self::PREFERENCE, '', $userid) !== '';
+        $state = self::personal_token_state($userid);
+        return $state === secret::STATE_SEALED || $state === secret::STATE_PLAIN;
+    }
+
+    /**
+     * Says what is stored as the personal token of a user, without changing it.
+     *
+     * Lets the token page tell "nothing saved" from "saved, but it cannot be used": a token sealed with
+     * another site key (a database restored elsewhere) or damaged is quietly skipped by resolve(), and the
+     * owner would otherwise never learn why their token is not used.
+     *
+     * @param int $userid The token owner.
+     * @return string One of the secret::STATE_* constants.
+     */
+    public static function personal_token_state(int $userid): string {
+        return secret::state((string) get_user_preferences(self::PREFERENCE, '', $userid));
+    }
+
+    /**
+     * Tells whether a value can be a GitHub token: printable ASCII with no spaces, up to MAX_TOKEN_LENGTH.
+     *
+     * GitHub tokens are letters, digits and underscores; this accepts any printable character so that a
+     * future format is not refused, and still keeps out spaces and line breaks pasted by accident.
+     *
+     * @param string $token The value.
+     * @return bool
+     */
+    public static function is_valid_token(string $token): bool {
+        return (bool) preg_match('/^[\x21-\x7E]{1,' . self::MAX_TOKEN_LENGTH . '}$/', $token);
     }
 
     /**
      * Returns the site-wide token configured by the administrator.
      *
+     * A token still in plain text is sealed on the way, as for the personal token.
+     *
      * @return string
      */
     public static function get_site_token(): string {
-        return (string) get_config('mod_codereview', 'sitetoken');
+        $stored = (string) get_config('mod_codereview', 'sitetoken');
+        if (secret::is_plain($stored)) {
+            $sealed = secret::seal($stored);
+            if ($sealed !== $stored) {
+                set_config('sitetoken', $sealed, 'mod_codereview');
+            }
+        }
+
+        // A value that is not a valid token (one set with admin/cli/cfg.php, say) never reaches a request.
+        $token = secret::open($stored);
+        return $token === '' || self::is_valid_token($token) ? $token : '';
     }
 
     /**

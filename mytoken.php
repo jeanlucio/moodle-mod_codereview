@@ -29,6 +29,7 @@ require(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/mytoken_form.php');
 
 use mod_codereview\local\github_token;
+use mod_codereview\local\secret;
 
 require_login();
 
@@ -46,8 +47,8 @@ $PAGE->set_pagelayout('admin');
 $PAGE->set_title(get_string('mytoken', 'mod_codereview'));
 $PAGE->set_heading(fullname($USER));
 
-$hastoken = github_token::has_personal_token((int) $USER->id);
-$form = new mod_codereview_mytoken_form($url, ['hastoken' => $hastoken]);
+$state = github_token::personal_token_state((int) $USER->id);
+$form = new mod_codereview_mytoken_form($url, ['hastoken' => $state !== secret::STATE_EMPTY]);
 
 if ($form->is_cancelled()) {
     redirect(new moodle_url('/user/preferences.php'));
@@ -72,12 +73,16 @@ if ($data = $form->get_data()) {
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mytoken', 'mod_codereview'));
 
-echo $OUTPUT->notification(
-    $hastoken
-        ? get_string('personaltokenstored', 'mod_codereview')
-        : get_string('personaltokennotset', 'mod_codereview'),
-    \core\output\notification::NOTIFY_INFO
-);
+if ($state === secret::STATE_UNREADABLE) {
+    echo $OUTPUT->notification(get_string('personaltokenunreadable', 'mod_codereview'), \core\output\notification::NOTIFY_WARNING);
+} else {
+    echo $OUTPUT->notification(
+        $state === secret::STATE_EMPTY
+            ? get_string('personaltokennotset', 'mod_codereview')
+            : get_string('personaltokenstored', 'mod_codereview'),
+        \core\output\notification::NOTIFY_INFO
+    );
+}
 
 $form->display();
 

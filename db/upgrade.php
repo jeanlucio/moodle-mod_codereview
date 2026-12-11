@@ -150,5 +150,86 @@ function xmldb_codereview_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026100800, 'codereview');
     }
 
+    if ($oldversion < 2026121100) {
+        // Store the GitHub tokens behind the enc:v1: marker. The personal tokens were already encrypted
+        // by the core and only get the marker, which needs no encryption key. The site token was plain
+        // text: it is sealed here when this process may encrypt, and otherwise the first time a page
+        // of the site reads it.
+        mod_codereview_upgrade_mark_personal_tokens();
+        mod_codereview_upgrade_seal_site_token();
+        upgrade_mod_savepoint(true, 2026121100, 'codereview');
+    }
+
+    return true;
+}
+
+// The functions below hold the work of single upgrade steps, frozen as it was in the version of that step. An
+// upgrade step must not call the plugin's own classes: it runs against the schema of its version but with the
+// newest code, so a later change to a class would silently change, or break, what an old step does on a site
+// that skips versions. Change a step here only to fix it; give new behaviour a new step.
+
+/**
+ * Step 2026121100: puts the enc:v1: marker in front of every personal GitHub token.
+ *
+ * Until this version the token was stored as the output of \core\encryption::encrypt(), which starts with
+ * the name of its method. Only values of that shape get the marker; anything else is left for the plugin to
+ * read as plain text and seal on first use. Nothing is decrypted, so no encryption key is needed or created.
+ *
+ * @return int How many tokens were marked.
+ */
+function mod_codereview_upgrade_mark_personal_tokens(): int {
+    global $DB;
+
+    $params = [
+        'name' => 'mod_codereview_githubtoken',
+        'sodium' => $DB->sql_like_escape('sodium:') . '%',
+        'openssl' => $DB->sql_like_escape('openssl:') . '%',
+    ];
+    $rows = $DB->get_records_select(
+        'user_preferences',
+        'name = :name AND (' . $DB->sql_like('value', ':sodium') . ' OR ' . $DB->sql_like('value', ':openssl') . ')',
+        $params,
+        '',
+        'id, userid, value'
+    );
+    // One write per value: set_user_preference() also tells the user's sessions that their preferences changed.
+    foreach ($rows as $row) {
+        set_user_preference('mod_codereview_githubtoken', 'enc:v1:' . $row->value, (int) $row->userid);
+    }
+
+    return count($rows);
+}
+
+/**
+ * Step 2026121100: seals the site GitHub token when it is still stored in plain text.
+ *
+ * Writes nothing when this process may not encrypt: a command line run as root on a site with no encryption key
+ * yet would create a key file the web server cannot read. The token is then sealed the first time a page reads
+ * it. The value is only replaced once its sealed form decrypts back to it.
+ *
+ * @return bool True when the token was sealed.
+ */
+function mod_codereview_upgrade_seal_site_token(): bool {
+    global $CFG;
+
+    $cli = defined('CLI_SCRIPT') && CLI_SCRIPT;
+    if (!\core\encryption::key_exists() && (!empty($CFG->nokeygeneration) || $cli)) {
+        return false;
+    }
+
+    $stored = (string) get_config('mod_codereview', 'sitetoken');
+    if ($stored === '' || str_starts_with($stored, 'enc:v1:')) {
+        return false;
+    }
+    try {
+        $encrypted = \core\encryption::encrypt($stored);
+        if (\core\encryption::decrypt($encrypted) !== $stored) {
+            return false;
+        }
+    } catch (\Throwable $e) {
+        return false;
+    }
+    set_config('sitetoken', 'enc:v1:' . $encrypted, 'mod_codereview');
+
     return true;
 }

@@ -55,4 +55,22 @@ class mod_codereview_mytoken_form extends moodleform {
 
         $this->add_action_buttons(true, get_string('savechanges'));
     }
+
+    /**
+     * Refuses a value that cannot be a GitHub token, such as one pasted with spaces or a line break.
+     *
+     * @param array $data The submitted values.
+     * @param array $files The submitted files.
+     * @return array Errors keyed by element name.
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+        $token = trim((string) ($data['token'] ?? ''));
+
+        if (empty($data['removetoken']) && $token !== '' && !\mod_codereview\local\github_token::is_valid_token($token)) {
+            $errors['token'] = get_string('tokeninvalid', 'mod_codereview', \mod_codereview\local\github_token::MAX_TOKEN_LENGTH);
+        }
+
+        return $errors;
+    }
 }

@@ -25,11 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \mod_codereview\admin\setting_secret(
         'mod_codereview/sitetoken',
         new lang_string('sitetoken', 'mod_codereview'),
-        new lang_string('sitetoken_desc', 'mod_codereview'),
-        ''
+        new lang_string('sitetoken_desc', 'mod_codereview')
     ));
 
     $settings->add(new admin_setting_configcheckbox(
