@@ -194,7 +194,11 @@ class mod_codereview_mod_form extends moodleform_mod {
                 new moodle_url('/mod/codereview/mytoken.php'),
                 get_string('mytoken', 'mod_codereview')
             );
-            $mform->addElement('static', 'tokenmissing', '', get_string('tokenmissing', 'mod_codereview', $link));
+            // A saved token that no longer decrypts is not "missing": saying so would send the teacher to
+            // generate a new one without knowing why the old one stopped working.
+            $unreadable = github_token::personal_token_state((int) $USER->id) === \mod_codereview\local\secret::STATE_UNREADABLE;
+            $name = $unreadable ? 'tokenunreadable' : 'tokenmissing';
+            $mform->addElement('static', $name, '', get_string($name, 'mod_codereview', $link));
         }
     }
 

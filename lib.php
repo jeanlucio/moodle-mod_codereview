@@ -476,3 +476,12 @@ function codereview_extend_navigation_user_settings(
         navigation_node::TYPE_SETTING
     );
 }
+
+/**
+ * Lists the plugin's checks for the security report.
+ *
+ * @return \core\check\check[]
+ */
+function mod_codereview_security_checks(): array {
+    return [new \mod_codereview\check\token_encrypted()];
+}

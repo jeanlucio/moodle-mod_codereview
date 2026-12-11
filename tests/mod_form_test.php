@@ -110,4 +110,37 @@ final class mod_form_test extends \advanced_testcase {
             local\ai_reviewer::set_gateway_for_testing(null);
         }
     }
+
+    /**
+     * A saved personal token that no longer decrypts gets its own notice, not the one for a missing token.
+     *
+     * @return void
+     */
+    public function test_an_unreadable_token_is_not_reported_as_missing(): void {
+        global $CFG, $PAGE, $USER;
+        require_once($CFG->dirroot . '/mod/codereview/mod_form.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enablepersonaltokens', 1, 'mod_codereview');
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('codereview', ['course' => $course->id]);
+        $cm = get_coursemodule_from_instance('codereview', $instance->id);
+        $PAGE->set_course($course);
+        $build = function () use ($instance, $cm, $course): \MoodleQuickForm {
+            $form = new \mod_codereview_mod_form((object) [
+                'instance' => $instance->id, 'id' => $cm->id, 'course' => $course->id,
+            ], 0, $cm, $course);
+            return (new \ReflectionProperty(\mod_codereview_mod_form::class, '_form'))->getValue($form);
+        };
+
+        $quickform = $build();
+        $this->assertTrue($quickform->elementExists('tokenmissing'));
+        $this->assertFalse($quickform->elementExists('tokenunreadable'));
+
+        set_user_preference(local\github_token::PREFERENCE, local\secret::MARKER . 'sodium:broken', $USER->id);
+        $quickform = $build();
+        $this->assertFalse($quickform->elementExists('tokenmissing'));
+        $this->assertTrue($quickform->elementExists('tokenunreadable'));
+    }
 }

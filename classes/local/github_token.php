@@ -184,6 +184,30 @@ class github_token {
     }
 
     /**
+     * Counts the stored tokens, the site token and every personal one, by how they are stored.
+     *
+     * Reads the values as they are, without sealing or decrypting anything but what state() needs.
+     *
+     * @return int[] Counts keyed by secret::STATE_PLAIN, STATE_SEALED and STATE_UNREADABLE. Empty values are not counted.
+     */
+    public static function storage_report(): array {
+        global $DB;
+
+        $values = $DB->get_fieldset_select('user_preferences', 'value', 'name = ?', [self::PREFERENCE]);
+        $values[] = (string) get_config('mod_codereview', 'sitetoken');
+
+        $report = [secret::STATE_PLAIN => 0, secret::STATE_SEALED => 0, secret::STATE_UNREADABLE => 0];
+        foreach ($values as $value) {
+            $state = secret::state((string) $value);
+            if (isset($report[$state])) {
+                $report[$state]++;
+            }
+        }
+
+        return $report;
+    }
+
+    /**
      * Resolves the token an activity instance should authenticate with.
      *
      * @param stdClass $instance The codereview instance row.

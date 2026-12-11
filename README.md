@@ -169,8 +169,8 @@ O acesso à API aqui é somente leitura, e o token é opcional, mas fortemente r
 
 | Nível | Onde | Limite de requisições |
 |---|---|---|
-| Token pessoal do dono da atividade | Preferências > Meu token do GitHub, cifrado | 5000/hora |
-| Token de site | Administração do site, definido pelo admin, cifrado | 5000/hora, compartilhado |
+| Token pessoal do dono da atividade | Preferências > Meu token do GitHub, criptografado | 5000/hora |
+| Token de site | Administração do site, definido pelo admin, criptografado | 5000/hora, compartilhado |
 | Sem token | — | 60/hora **por IP, compartilhado por todo o site** |
 
 A cerca de dez requisições por entrega, o nível não autenticado permite algo como seis entregas por
@@ -194,14 +194,14 @@ pessoal fine-grained, somente leitura, sem nenhum escopo de escrita.
    defeito, mas não é; nesse caso o formulário da atividade mostra um aviso pedindo ao professor
    que procure o administrador.
 3. **Cole o token no Moodle.** Abra *Preferências > Meu token do GitHub*, cole e salve. Ele fica
-   cifrado e nunca é exibido de novo. Só o dono vê essa página. Se o token não puder mais ser
-   decifrado (um banco levado para um site com outra chave de criptografia), a página avisa, e o
+   criptografado e nunca é exibido de novo. Só o dono vê essa página. Se o token não puder mais ser
+   descriptografado (um banco levado para um site com outra chave de criptografia), a página avisa, e o
    token do site é usado até que ele seja salvo de novo.
 4. **Use na atividade.** Nas configurações da atividade marque *Usar meu token pessoal nesta
    atividade*; o ícone de ajuda ao lado repete esses passos.
 
 Se preferir um token único para todos, o administrador pode definir o **token do site** nas
-configurações do plugin, também guardado cifrado; o token pessoal, quando marcado, tem precedência
+configurações do plugin, também guardado criptografado; o token pessoal, quando marcado, tem precedência
 sobre ele.
 
 ## Licença
