@@ -57,8 +57,34 @@ which would leave the activity reporting that no automated check was found.
 ## What students need to know
 
 The repository must be **public**, which means their work is visible to anyone on the internet.
-Repository metadata is analysed to verify authorship. Both facts are stated on the submission
-screen before anything is sent.
+Repository metadata is analysed to verify authorship. When the activity gives the AI review a
+weight, their code is sent to an AI service, which suggests a grade that the teacher decides on.
+All of this is stated on the submission screen before anything is sent.
+
+## Before adopting it: personal data
+
+This section describes what the plugin does with personal data, so that the institution can decide
+whether it fits the law and the policies that apply to it. The plugin does not make an institution
+compliant with any data protection law; the institution, as controller, decides how it is used.
+
+* **A public repository is a requirement of the plugin.** Private repositories are not supported.
+  A student's work and GitHub username are visible to anyone, and stay visible after the course
+  ends unless the student deletes or hides the repository. Consider this before adopting the plugin,
+  especially with students under the age of majority.
+* **Every student needs a GitHub account.** GitHub's Terms of Service do not allow accounts for
+  children under 13, and the account is a contract between the student and GitHub, outside Moodle.
+* **What leaves the site.** The repository URL and commit go to the GitHub API. When the AI review
+  has a weight, the filtered source code, the activity statement, the rubric and the check results
+  go to an AI provider, through `local_aihub` or the Moodle AI subsystem. The prompt carries no
+  name, e-mail or login of the student.
+* **What is stored.** The submission (repository, commit, the GitHub login of the commit author,
+  dates, status), the check results, the AI suggestions, file content hashes, authorship signals and
+  the teacher's grade. The Privacy API exports the submission, the check results, the AI suggestions,
+  the authorship signals and the grade, and deletes all of the above when a student's data is erased;
+  a group submission that other members still hold stays with them. The personal GitHub token is
+  exported without its value.
+* **Who decides.** Authorship signals and the AI suggestion are information for the teacher. Neither
+  changes a grade on its own: the grade reaches the gradebook only after the teacher approves it.
 
 ## GitHub API token
 
@@ -164,8 +190,35 @@ atividade acabaria informando que nenhuma checagem automática foi encontrada.
 ## O que o estudante precisa saber
 
 O repositório precisa ser **público**, ou seja, o trabalho dele fica visível para qualquer pessoa na
-internet. Os metadados do repositório são analisados para verificar autoria. As duas coisas são
-declaradas na tela de submissão, antes de qualquer envio.
+internet. Os metadados do repositório são analisados para verificar autoria. Quando a atividade dá
+peso à revisão por IA, o código vai para um serviço de IA, que sugere uma nota sobre a qual o
+professor decide. Tudo isso é declarado na tela de submissão, antes de qualquer envio.
+
+## Antes de adotar: dados pessoais
+
+Esta seção descreve o que o plugin faz com dados pessoais, para que a instituição decida se ele se
+encaixa na lei e nas políticas que se aplicam a ela. O plugin não torna nenhuma instituição conforme
+a uma lei de proteção de dados; quem decide como ele é usado é a instituição, como controladora.
+
+* **Repositório público é exigência do plugin.** Repositórios privados não são suportados. O
+  trabalho do estudante e o login dele no GitHub ficam visíveis para qualquer pessoa, e continuam
+  visíveis depois do fim do curso, a não ser que o estudante apague ou oculte o repositório. Avalie
+  isso antes de adotar o plugin, sobretudo com estudantes menores de idade.
+* **Todo estudante precisa de uma conta no GitHub.** Os Termos de Serviço do GitHub não permitem
+  contas de menores de 13 anos, e a conta é um contrato entre o estudante e o GitHub, fora do
+  Moodle.
+* **O que sai do site.** A URL do repositório e o commit vão para a API do GitHub. Quando a revisão
+  por IA tem peso, o código-fonte filtrado, o enunciado da atividade, a rubrica e o resultado das
+  checagens vão para um provedor de IA, pelo `local_aihub` ou pelo subsistema de IA do Moodle. O
+  prompt não leva nome, e-mail nem login do estudante.
+* **O que fica guardado.** A entrega (repositório, commit, login do GitHub do autor do commit, datas,
+  status), o resultado das checagens, as sugestões da IA, os hashes do conteúdo dos arquivos, os
+  sinais de autoria e a nota do professor. A Privacy API exporta a entrega, o resultado das
+  checagens, as sugestões da IA, os sinais de autoria e a nota, e apaga tudo isso quando os dados de
+  um estudante são excluídos; uma entrega de grupo que outros integrantes ainda têm fica com eles. O
+  token pessoal do GitHub é exportado sem o valor.
+* **Quem decide.** Os sinais de autoria e a sugestão da IA são informação para o professor. Nenhum
+  dos dois muda a nota sozinho: a nota só chega ao livro de notas depois que o professor a aprova.
 
 ## Token da API do GitHub
 
