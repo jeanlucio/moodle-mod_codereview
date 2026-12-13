@@ -163,6 +163,33 @@ final class ai_reviewer_test extends advanced_testcase {
     }
 
     /**
+     * A new review replaces the previous one, whether it succeeds or fails: only the latest is ever read, so an
+     * older suggestion would be kept for no one.
+     *
+     * @return void
+     */
+    public function test_a_new_review_replaces_the_previous_one(): void {
+        global $DB;
+
+        $client = $this->client_with(['main.py' => "def add(a, b):\n    return a + b\n"]);
+        $params = ['submission' => $this->submission->id];
+
+        (new ai_reviewer($client, new ai_gateway_stub('{"grade": 85, "feedback": "First."}')))
+            ->review($this->instance, $this->submission, $this->context);
+        (new ai_reviewer($client, new ai_gateway_stub('{"grade": 60, "feedback": "Second."}')))
+            ->review($this->instance, $this->submission, $this->context);
+
+        $this->assertSame(1, $DB->count_records('codereview_airesults', $params));
+        $this->assertSame('Second.', $DB->get_field('codereview_airesults', 'feedback', $params));
+
+        (new ai_reviewer($client, new ai_gateway_stub('not json')))
+            ->review($this->instance, $this->submission, $this->context);
+
+        $this->assertSame(1, $DB->count_records('codereview_airesults', $params));
+        $this->assertSame('error', $DB->get_field('codereview_airesults', 'status', $params));
+    }
+
+    /**
      * With no AI weight the provider is never contacted, so no student code leaves
      * the site at all.
      *

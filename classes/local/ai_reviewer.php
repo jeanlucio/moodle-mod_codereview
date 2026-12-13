@@ -452,9 +452,7 @@ class ai_reviewer {
      * @return void
      */
     protected function store_result(stdClass $submission, array $result, array $parsed): void {
-        global $DB;
-
-        $DB->insert_record('codereview_airesults', (object) [
+        $this->replace_result((object) [
             'submission' => $submission->id,
             'provider' => $result['provider'],
             'model' => $result['model'],
@@ -468,6 +466,23 @@ class ai_reviewer {
     }
 
     /**
+     * Stores a review result as the only one of its submission.
+     *
+     * Every reader (the review page, the grade calculation, the rerun answer) uses the latest result alone, so
+     * an older suggestion would only keep student work and AI feedback that nobody reads. The new row is
+     * written before the old ones are removed, so a failure in between never leaves the submission without one.
+     *
+     * @param stdClass $record The result row to store.
+     * @return void
+     */
+    protected function replace_result(stdClass $record): void {
+        global $DB;
+
+        $id = $DB->insert_record('codereview_airesults', $record);
+        $DB->delete_records_select('codereview_airesults', 'submission = ? AND id <> ?', [$record->submission, $id]);
+    }
+
+    /**
      * Records a failed attempt, keeping the reason for the teacher to see.
      *
      * @param stdClass $submission The submission row.
@@ -475,9 +490,7 @@ class ai_reviewer {
      * @return void
      */
     protected function record_error(stdClass $submission, string $error): void {
-        global $DB;
-
-        $DB->insert_record('codereview_airesults', (object) [
+        $this->replace_result((object) [
             'submission' => $submission->id,
             'provider' => '',
             'model' => '',
