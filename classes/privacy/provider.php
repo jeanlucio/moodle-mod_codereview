@@ -45,11 +45,24 @@ class provider implements
      * @return collection
      */
     public static function get_metadata(collection $collection): collection {
+        // Left out on purpose in every table: the keys to the instance and to the submission, the processing
+        // states (cistatus, aistatus, gradestatus, status), formats, error messages, and technical values such
+        // as GitHub's own ids or a file's size. None of them says anything about the student that the declared
+        // fields do not. The regression test compares this list with the real columns.
         $collection->add_database_table('codereview_submissions', [
             'userid' => 'privacy:metadata:codereview_submissions:userid',
+            'groupid' => 'privacy:metadata:codereview_submissions:groupid',
             'repourl' => 'privacy:metadata:codereview_submissions:repourl',
+            'repoowner' => 'privacy:metadata:codereview_submissions:repoowner',
+            'reponame' => 'privacy:metadata:codereview_submissions:reponame',
             'commitsha' => 'privacy:metadata:codereview_submissions:commitsha',
+            'commitauthordate' => 'privacy:metadata:codereview_submissions:commitauthordate',
+            'repocreatedat' => 'privacy:metadata:codereview_submissions:repocreatedat',
+            'repopushedat' => 'privacy:metadata:codereview_submissions:repopushedat',
+            'isfork' => 'privacy:metadata:codereview_submissions:isfork',
+            'forkparent' => 'privacy:metadata:codereview_submissions:forkparent',
             'authorlogin' => 'privacy:metadata:codereview_submissions:authorlogin',
+            'islate' => 'privacy:metadata:codereview_submissions:islate',
             'timecreated' => 'privacy:metadata:codereview_submissions:timecreated',
             'timesubmitted' => 'privacy:metadata:codereview_submissions:timesubmitted',
         ], 'privacy:metadata:codereview_submissions');
@@ -57,11 +70,13 @@ class provider implements
         $collection->add_database_table('codereview_checkruns', [
             'checkname' => 'privacy:metadata:codereview_checkruns:checkname',
             'conclusion' => 'privacy:metadata:codereview_checkruns:conclusion',
+            'detailsurl' => 'privacy:metadata:codereview_checkruns:detailsurl',
         ], 'privacy:metadata:codereview_checkruns');
 
         $collection->add_database_table('codereview_airesults', [
             'suggestedgrade' => 'privacy:metadata:codereview_airesults:suggestedgrade',
             'feedback' => 'privacy:metadata:codereview_airesults:feedback',
+            'timecreated' => 'privacy:metadata:codereview_airesults:timecreated',
         ], 'privacy:metadata:codereview_airesults');
 
         $collection->add_database_table('codereview_blobs', [
@@ -69,15 +84,26 @@ class provider implements
             'blobsha' => 'privacy:metadata:codereview_blobs:blobsha',
         ], 'privacy:metadata:codereview_blobs');
 
+        $collection->add_database_table('codereview_commits', [
+            'sha' => 'privacy:metadata:codereview_commits:sha',
+            'position' => 'privacy:metadata:codereview_commits:position',
+            'timecreated' => 'privacy:metadata:codereview_commits:timecreated',
+        ], 'privacy:metadata:codereview_commits');
+
         $collection->add_database_table('codereview_flags', [
             'flagtype' => 'privacy:metadata:codereview_flags:flagtype',
             'severity' => 'privacy:metadata:codereview_flags:severity',
+            'peersubmission' => 'privacy:metadata:codereview_flags:peersubmission',
+            'detail' => 'privacy:metadata:codereview_flags:detail',
+            'timecreated' => 'privacy:metadata:codereview_flags:timecreated',
         ], 'privacy:metadata:codereview_flags');
 
         $collection->add_database_table('codereview_grades', [
             'graderid' => 'privacy:metadata:codereview_grades:graderid',
+            'suggestedgrade' => 'privacy:metadata:codereview_grades:suggestedgrade',
             'finalgrade' => 'privacy:metadata:codereview_grades:finalgrade',
             'feedbackcomment' => 'privacy:metadata:codereview_grades:feedbackcomment',
+            'timemodified' => 'privacy:metadata:codereview_grades:timemodified',
         ], 'privacy:metadata:codereview_grades');
 
         $collection->add_user_preference(
@@ -188,7 +214,14 @@ class provider implements
 
             writer::with_context($context)->export_data([], (object) [
                 'repourl' => $submission->repourl,
+                'repoowner' => $submission->repoowner,
+                'reponame' => $submission->reponame,
+                'isfork' => transform::yesno($submission->isfork),
+                'forkparent' => $submission->forkparent,
+                'repocreatedat' => self::datetime($submission->repocreatedat),
+                'repopushedat' => self::datetime($submission->repopushedat),
                 'commitsha' => $submission->commitsha,
+                'commitauthordate' => self::datetime($submission->commitauthordate),
                 'authorlogin' => $submission->authorlogin,
                 'islate' => transform::yesno($submission->islate),
                 'cistatus' => $submission->cistatus,
@@ -200,6 +233,8 @@ class provider implements
                 'airesults' => self::export_airesults((int) $submission->id),
                 'grade' => self::export_grade((int) $submission->id),
                 'authorshipsignals' => self::export_flags((int) $submission->id),
+                'files' => self::export_files((int) $submission->id),
+                'commits' => self::export_commits((int) $submission->id),
             ]);
         }
     }
@@ -218,7 +253,50 @@ class provider implements
         return array_values(array_map(static fn($run) => [
             'checkname' => $run->checkname,
             'conclusion' => $run->conclusion,
+            'detailsurl' => $run->detailsurl,
         ], $runs));
+    }
+
+    /**
+     * Exports the files whose content hashes were recorded to verify authorship.
+     *
+     * @param int $submissionid The submission.
+     * @return array
+     */
+    protected static function export_files(int $submissionid): array {
+        global $DB;
+
+        $blobs = $DB->get_records('codereview_blobs', ['submission' => $submissionid], 'path ASC', 'id, path, blobsha');
+
+        return array_values(array_map(static fn($blob) => [
+            'path' => $blob->path,
+            'blobsha' => $blob->blobsha,
+        ], $blobs));
+    }
+
+    /**
+     * Exports the commits recorded for a submission, from the submitted commit back through its ancestors.
+     *
+     * @param int $submissionid The submission.
+     * @return string[]
+     */
+    protected static function export_commits(int $submissionid): array {
+        global $DB;
+
+        return array_values($DB->get_fieldset_sql(
+            'SELECT sha FROM {codereview_commits} WHERE submission = ? ORDER BY position ASC',
+            [$submissionid]
+        ));
+    }
+
+    /**
+     * Formats an optional timestamp for the export.
+     *
+     * @param int|string|null $time The timestamp, or null/0 when GitHub did not report it.
+     * @return string|null
+     */
+    protected static function datetime(int|string|null $time): ?string {
+        return empty($time) ? null : transform::datetime((int) $time);
     }
 
     /**

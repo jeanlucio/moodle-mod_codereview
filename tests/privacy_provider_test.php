@@ -20,6 +20,7 @@ use advanced_testcase;
 use context_module;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\transform;
 use core_privacy\local\request\writer;
 use mod_codereview\local\integrity_checker;
 use mod_codereview\local\submission_service;
@@ -296,6 +297,90 @@ final class privacy_provider_test extends advanced_testcase {
 
         $this->assertSame(0, $DB->count_records('codereview_submissions', ['codereview' => $this->instance->id]));
         $this->assertSame(0, $DB->count_records('codereview_blobs', ['codereview' => $this->instance->id]));
+    }
+
+    /**
+     * Every column of every table the plugin declares is either declared or deliberately left out, so a
+     * column added later cannot slip past the Privacy API unnoticed.
+     *
+     * @return void
+     */
+    public function test_declared_tables_list_every_column(): void {
+        global $DB;
+
+        // Technical keys, states and formats, left out on purpose (see get_metadata()).
+        $leftout = [
+            'codereview_submissions' => [
+                'codereview', 'cistatus', 'aistatus', 'gradestatus', 'truncated', 'errormessage', 'timemodified',
+            ],
+            'codereview_checkruns' => ['submission', 'externalid', 'appslug', 'counted', 'startedat', 'completedat',
+                'timecreated'],
+            'codereview_airesults' => ['submission', 'provider', 'model', 'feedbackformat', 'status', 'errormessage'],
+            'codereview_blobs' => ['codereview', 'submission', 'filesize', 'timecreated'],
+            'codereview_commits' => ['submission', 'codereview'],
+            'codereview_flags' => ['submission'],
+            'codereview_grades' => ['submission', 'feedbackformat', 'timecreated'],
+        ];
+
+        $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('mod_codereview'));
+        $checked = [];
+        foreach ($collection->get_collection() as $item) {
+            if (!$item instanceof \core_privacy\local\metadata\types\database_table) {
+                continue;
+            }
+            $table = $item->get_name();
+            $columns = array_values(array_diff(array_keys($DB->get_columns($table)), ['id']));
+            $explained = array_merge(array_keys($item->get_privacy_fields()), $leftout[$table] ?? []);
+            sort($columns);
+            sort($explained);
+            $this->assertSame($columns, $explained, $table);
+            $checked[] = $table;
+        }
+
+        // Every table of the plugin that holds data about a person, the instance table being the only one without.
+        $tables = array_keys($leftout);
+        sort($tables);
+        sort($checked);
+        $this->assertSame($tables, $checked);
+    }
+
+    /**
+     * The export carries what the plugin read from the student's repository: its owner and history, the
+     * files compared for authorship and the ancestor commits.
+     *
+     * @return void
+     */
+    public function test_export_includes_the_repository_and_its_history(): void {
+        global $DB;
+
+        $DB->update_record('codereview_submissions', (object) [
+            'id' => $this->anasubmission,
+            'isfork' => 1,
+            'forkparent' => 'teacher/template',
+            'commitauthordate' => 1700000000,
+            'repocreatedat' => 1690000000,
+            'repopushedat' => 1700000100,
+        ]);
+        foreach (['c' . str_repeat('1', 39), 'c' . str_repeat('2', 39)] as $position => $sha) {
+            $DB->insert_record('codereview_commits', (object) [
+                'submission' => $this->anasubmission,
+                'codereview' => $this->instance->id,
+                'sha' => $sha,
+                'position' => $position,
+                'timecreated' => time(),
+            ]);
+        }
+
+        $this->export_for($this->ana);
+        $data = writer::with_context($this->context)->get_data([]);
+
+        $this->assertSame('ana', $data->repoowner);
+        $this->assertSame('assignment', $data->reponame);
+        $this->assertSame('teacher/template', $data->forkparent);
+        $this->assertSame(transform::yesno(1), $data->isfork);
+        $this->assertSame(transform::datetime(1700000000), $data->commitauthordate);
+        $this->assertSame(['c' . str_repeat('1', 39), 'c' . str_repeat('2', 39)], $data->commits);
+        $this->assertSame([['path' => 'main.py', 'blobsha' => sha1('ana')]], $data->files);
     }
 
     /**
