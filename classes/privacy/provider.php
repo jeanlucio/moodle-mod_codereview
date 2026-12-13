@@ -470,6 +470,13 @@ class provider implements
      * the group. Until then the row stays, and the departing student is disconnected
      * from it by the submitter field being reassigned to a remaining member.
      *
+     * The GitHub details of the group's work stay too: the repository owner, the login
+     * of the commit author and the authorship signals that repeat it. Moodle has no link
+     * between a GitHub login and a Moodle account, so the plugin cannot tell whether that
+     * login belongs to the student who left or to one who stayed, and removing it would
+     * take authorship evidence away from the remaining members. mod_assign does the same
+     * with a group submission (userid 0), which a member's deletion request leaves whole.
+     *
      * @param int $instanceid The codereview instance id.
      * @param int[] $userids The users whose data is being deleted.
      * @return int[] Submission ids that can be removed outright.
