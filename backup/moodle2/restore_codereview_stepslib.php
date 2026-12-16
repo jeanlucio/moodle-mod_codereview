@@ -92,6 +92,11 @@ class restore_codereview_activity_structure_step extends restore_activity_struct
         // otherwise the token chain falls back to the site level on its own.
         $data->tokenuserid = $this->get_mappingid('user', $data->tokenuserid) ?: 0;
 
+        // The activity's own dates move with the course start date. The dates of the submissions do not:
+        // they record when something happened.
+        $data->duedate = $this->apply_date_offset($data->duedate);
+        $data->cutoffdate = $this->apply_date_offset($data->cutoffdate);
+
         $newitemid = $DB->insert_record('codereview', $data);
         $this->apply_activity_instance($newitemid);
         $this->set_mapping('codereview', $oldid, $newitemid);

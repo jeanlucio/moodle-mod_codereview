@@ -47,9 +47,10 @@ final class backup_restore_test extends advanced_testcase {
      *
      * @param int $courseid The course to duplicate.
      * @param int $userid The user performing the operation.
+     * @param int $startdate Start date given to the restored course, 0 to keep the original one.
      * @return int The new course id.
      */
-    private function duplicate_course(int $courseid, int $userid): int {
+    private function duplicate_course(int $courseid, int $userid, int $startdate = 0): int {
         global $CFG;
 
         $backupid = 'cr' . uniqid();
@@ -80,6 +81,9 @@ final class backup_restore_test extends advanced_testcase {
             $userid,
             backup::TARGET_NEW_COURSE
         );
+        if ($startdate) {
+            $rc->get_plan()->get_setting('course_startdate')->set_value($startdate);
+        }
         $rc->execute_precheck();
         $rc->execute_plan();
         $rc->destroy();
@@ -189,6 +193,51 @@ final class backup_restore_test extends advanced_testcase {
         ]);
         $this->assertCount(1, $baseline);
         $this->assertSame('templatesha', reset($baseline)->blobsha);
+    }
+
+    /**
+     * Restoring with another course start date moves the due and cut-off dates by the same amount, so a
+     * course reused for the next term does not open with its submissions already closed. A date that was
+     * not set stays unset, and the dates of a submission stay as they were.
+     *
+     * @return void
+     */
+    public function test_restore_moves_the_activity_dates_with_the_course_start_date(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $start = strtotime('2026-02-01');
+        $offset = 365 * DAYSECS;
+        $course = $this->getDataGenerator()->create_course(['startdate' => $start]);
+        $dated = $this->getDataGenerator()->create_module('codereview', [
+            'course' => $course->id,
+            'name' => 'Dated',
+            'duedate' => $start + WEEKSECS,
+            'cutoffdate' => $start + 2 * WEEKSECS,
+        ]);
+        $this->getDataGenerator()->create_module('codereview', [
+            'course' => $course->id,
+            'name' => 'Undated',
+            'duedate' => 0,
+            'cutoffdate' => 0,
+        ]);
+        $ana = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $instance = $DB->get_record('codereview', ['id' => $dated->id], '*', MUST_EXIST);
+        $submissionid = $this->make_submission($instance, $ana, 'ana');
+
+        $newcourseid = $this->duplicate_course((int) $course->id, (int) get_admin()->id, $start + $offset);
+
+        $restored = $DB->get_records('codereview', ['course' => $newcourseid], '', 'name, id, duedate, cutoffdate');
+        $this->assertEquals($start + WEEKSECS + $offset, $restored['Dated']->duedate);
+        $this->assertEquals($start + 2 * WEEKSECS + $offset, $restored['Dated']->cutoffdate);
+        $this->assertEquals(0, $restored['Undated']->duedate);
+        $this->assertEquals(0, $restored['Undated']->cutoffdate);
+        $this->assertSame(
+            $DB->get_field('codereview_submissions', 'timecreated', ['id' => $submissionid]),
+            $DB->get_field('codereview_submissions', 'timecreated', ['codereview' => $restored['Dated']->id])
+        );
     }
 
     /**
